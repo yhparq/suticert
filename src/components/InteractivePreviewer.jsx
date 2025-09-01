@@ -10,7 +10,20 @@ const FONT_FAMILY_MAP = {
   'Courier': '"Courier New", Courier, monospace',
 };
 
-const InteractivePreviewer = ({ file, coordinates, onCoordinatesChange, previewText, fontSize, fontFamily, textColor }) => {
+const InteractivePreviewer = ({ 
+  file, 
+  coordinates, 
+  onCoordinatesChange, 
+  previewText, 
+  fontSize, 
+  fontFamily, 
+  textColor,
+  isBold,
+  isItalic,
+  isUnderline,
+  textCase,
+  customFontName
+}) => {
   const [pageDimensions, setPageDimensions] = useState({ width: 0, height: 0 });
   const [containerDimensions, setContainerDimensions] = useState({ width: 0, height: 0 });
   const [scale, setScale] = useState(1.0);
@@ -58,8 +71,12 @@ const InteractivePreviewer = ({ file, coordinates, onCoordinatesChange, previewT
     top: `${(pageDimensions.height - coordinates?.y) * scale}px`,
     transform: 'translate(-50%, -50%)',
     fontSize: `${fontSize * scale}px`,
-    fontFamily: FONT_FAMILY_MAP[fontFamily],
+    fontFamily: customFontName || FONT_FAMILY_MAP[fontFamily],
     color: textColor,
+    fontWeight: isBold ? 'bold' : 'normal',
+    fontStyle: isItalic ? 'italic' : 'normal',
+    textDecoration: isUnderline ? 'underline' : 'none',
+    textTransform: textCase === 'normal' ? 'none' : textCase,
     whiteSpace: 'nowrap',
     pointerEvents: 'none',
   };

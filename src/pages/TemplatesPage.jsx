@@ -1,7 +1,9 @@
 import { useState, useRef, useEffect } from 'react';
-import { FaFilePdf, FaFileImage, FaUpload, FaHistory, FaSearchPlus, FaSearchMinus, FaEye, FaTrash, FaCheckCircle } from 'react-icons/fa';
+import { FaFilePdf, FaFileImage, FaUpload, FaTrash, FaCheckCircle } from 'react-icons/fa';
+import { FiGrid, FiPlusCircle } from 'react-icons/fi';
 import { Document, Page, pdfjs } from 'react-pdf';
 import axios from 'axios';
+import { useDropzone } from 'react-dropzone';
 
 pdfjs.GlobalWorkerOptions.workerSrc = `//unpkg.com/pdfjs-dist@${pdfjs.version}/build/pdf.worker.min.js`;
 
@@ -11,10 +13,6 @@ const TemplatesPage = ({ onTemplateSelect }) => {
   const [fileToUpload, setFileToUpload] = useState(null);
   const [templateHistory, setTemplateHistory] = useState([]);
   const [notification, setNotification] = useState('');
-  const fileInputRef = useRef(null);
-  const [numPages, setNumPages] = useState(null);
-  const [pageNumber, setPageNumber] = useState(1);
-  const [scale, setScale] = useState(1.0);
 
   useEffect(() => {
     fetchHistory();
@@ -29,17 +27,16 @@ const TemplatesPage = ({ onTemplateSelect }) => {
     }
   };
 
-  const handleFileChange = (e) => {
-    const file = e.target.files[0];
+  const onDrop = (acceptedFiles) => {
+    const file = acceptedFiles[0];
     if (file && (file.type === 'application/pdf' || file.type.startsWith('image/'))) {
       setFileToUpload(file);
-      setNotification(`Archivo seleccionado: ${file.name}`);
-      setPageNumber(1);
-      setScale(1.0);
     } else {
-      setFileToUpload(null);
+      alert("Formato de archivo no soportado. Por favor, sube un PDF o una imagen.");
     }
   };
+
+  const { getRootProps, getInputProps, isDragActive } = useDropzone({ onDrop, multiple: false });
 
   const handleSaveTemplate = async () => {
     if (!fileToUpload) {
@@ -48,15 +45,14 @@ const TemplatesPage = ({ onTemplateSelect }) => {
     }
     const formData = new FormData();
     formData.append('templateFile', fileToUpload);
-    formData.append('coord_x', 0);
-    formData.append('coord_y', 0);
+    formData.append('coord_x', 100); // Default coordinates
+    formData.append('coord_y', 100);
 
     try {
       setNotification('Guardando plantilla...');
       await axios.post(`${API_URL}/api/templates`, formData);
       setNotification('¡Plantilla guardada con éxito!');
       setFileToUpload(null);
-      fileInputRef.current.value = "";
       fetchHistory();
       setTimeout(() => setNotification(''), 3000);
     } catch (error) {
@@ -66,21 +62,11 @@ const TemplatesPage = ({ onTemplateSelect }) => {
     }
   };
 
-  const handleViewTemplate = (template) => {
-    fetch(`${API_URL}${template.file_path}`)
-      .then(res => res.blob())
-      .then(blob => {
-        const file = new File([blob], template.name, { type: template.file_type });
-        setFileToUpload(file);
-        window.scrollTo({ top: 0, behavior: 'smooth' }); // Sube al visor
-      });
-  };
-
   const handleDeleteTemplate = async (templateId) => {
-    if (window.confirm("¿Estás seguro de que quieres eliminar esta plantilla? Esta acción no se puede deshacer.")) {
+    if (window.confirm("¿Estás seguro de que quieres eliminar esta plantilla?")) {
       try {
         await axios.delete(`${API_URL}/api/templates/${templateId}`);
-        fetchHistory(); // Recarga el historial para reflejar el cambio
+        fetchHistory();
       } catch (error) {
         console.error("Error al eliminar la plantilla:", error);
         alert("No se pudo eliminar la plantilla.");
@@ -89,99 +75,86 @@ const TemplatesPage = ({ onTemplateSelect }) => {
   };
 
   const handleSelectTemplate = (template) => {
-    // Aquí pasamos el objeto completo de la plantilla a la App principal
     onTemplateSelect(template);
   };
 
-  const onDocumentLoadSuccess = ({ numPages }) => {
-    setNumPages(numPages);
-  };
-
-  const renderPreview = () => {
-    if (!fileToUpload) return <p className="text-gray-500">Selecciona un archivo o "Ver" uno del historial.</p>;
-    const fileUrl = URL.createObjectURL(fileToUpload);
-    if (fileToUpload.type.startsWith('image/')) {
-      return <img src={fileUrl} style={{ transform: `scale(${scale})` }} className="max-w-full max-h-full object-contain transition-transform duration-200" />;
-    }
-    if (fileToUpload.type === 'application/pdf') {
-      return <Document file={fileUrl} onLoadSuccess={onDocumentLoadSuccess}><Page pageNumber={pageNumber} scale={scale} /></Document>;
-    }
-    return null;
-  };
+  const TemplatePreview = ({ file }) => (
+    <div className="w-full h-40 bg-gray-200 rounded-t-lg flex items-center justify-center overflow-hidden">
+      {file.file_type.startsWith('image/') ? (
+        <img src={`${API_URL}${file.file_path}`} className="h-full w-full object-cover" alt={file.name} />
+      ) : (
+        <Document file={`${API_URL}${file.file_path}`}>
+          <Page pageNumber={1} height={160} renderTextLayer={false} renderAnnotationLayer={false} />
+        </Document>
+      )}
+    </div>
+  );
 
   return (
-    <div className="bg-gray-50 min-h-full p-8 sm:p-12">
-      <div className="max-w-5xl mx-auto">
-        {/* ... (Título y sección de subida sin cambios) ... */}
-        <div className="bg-white p-8 rounded-xl shadow-md mb-12">
-          <h2 className="text-2xl font-semibold text-gray-700 mb-6">Sube una Nueva Plantilla</h2>
-          <div className="flex items-center space-x-4">
-            <input type="file" accept="application/pdf,image/*" onChange={handleFileChange} ref={fileInputRef} className="hidden" />
-            <button onClick={() => fileInputRef.current.click()} className="flex-shrink-0 px-4 py-3 bg-blue-600 text-white font-semibold rounded-lg shadow-md hover:bg-blue-700 transition-all">
-              <FaUpload className="mr-2" />
-              Seleccionar Archivo
-            </button>
-            <div className="flex-grow p-3 bg-gray-100 rounded-lg text-sm text-gray-600 truncate">
-              {notification || "Ningún archivo seleccionado"}
+    <div className="bg-white min-h-full p-4 sm:p-6 hero-pattern">
+      <div className="w-full">
+        {/* Header */}
+        <div className="text-left mb-10">
+          <div className="flex items-center gap-4">
+            <FiGrid className="text-5xl text-blue-600" />
+            <div>
+              <h1 className="text-4xl font-bold text-gray-800">Gestor de Plantillas</h1>
+              <p className="mt-2 text-lg text-gray-600">Añade, visualiza y gestiona tus plantillas para los certificados.</p>
             </div>
-            <button onClick={handleSaveTemplate} disabled={!fileToUpload} className="flex-shrink-0 px-4 py-3 bg-green-600 text-white font-semibold rounded-lg shadow-md hover:bg-green-700 transition-all disabled:bg-gray-400 disabled:cursor-not-allowed">
-              Guardar Plantilla
-            </button>
           </div>
-          {fileToUpload && (
-            <div className="mt-8">
-              <h3 className="text-xl font-semibold text-gray-700 mb-4">Previsualización</h3>
-              <div className="flex justify-center items-center space-x-4 mb-4 bg-gray-100 p-2 rounded-lg">
-                <button onClick={() => setScale(s => Math.max(0.5, s - 0.1))} className="p-2 rounded-full hover:bg-gray-200"><FaSearchMinus /></button>
-                <span className="text-sm font-semibold">{(scale * 100).toFixed(0)}%</span>
-                <button onClick={() => setScale(s => Math.min(2.5, s + 0.1))} className="p-2 rounded-full hover:bg-gray-200"><FaSearchPlus /></button>
-                {fileToUpload.type === 'application/pdf' && numPages && (
-                  <>
-                    <span className="w-px h-5 bg-gray-300"></span>
-                    <button onClick={() => setPageNumber(p => Math.max(1, p - 1))} disabled={pageNumber <= 1}>&lt;</button>
-                    <span className="text-sm">Página {pageNumber} de {numPages}</span>
-                    <button onClick={() => setPageNumber(p => Math.min(numPages, p + 1))} disabled={pageNumber >= numPages}>&gt;</button>
-                  </>
-                )}
-              </div>
-              <div className="w-full h-[500px] bg-gray-200 rounded-lg flex items-center justify-center border overflow-auto">
-                {renderPreview()}
-              </div>
-            </div>
-          )}
         </div>
 
-        <div className="mt-12">
-          <h2 className="text-3xl font-bold text-gray-800 mb-6 flex items-center"><FaHistory className="mr-3 text-blue-600" />Historial de Plantillas</h2>
-          <div className="bg-white p-6 rounded-xl shadow-md">
-            {templateHistory.length > 0 ? (
-              <table className="w-full text-left">
-                <thead><tr className="border-b"><th className="p-4">Nombre</th><th className="p-4 text-center">Acciones</th></tr></thead>
-                <tbody>
-                  {templateHistory.map((template) => (
-                    <tr key={template.id} className="border-b last:border-b-0 hover:bg-gray-50">
-                      <td className="p-4 flex items-center">
-                        {template.file_type.startsWith('image/') ? <FaFileImage className="text-green-500 mr-3" /> : <FaFilePdf className="text-red-500 mr-3" />}
-                        <span className="truncate font-medium">{template.name}</span>
-                      </td>
-                      <td className="p-4 text-center">
-                        <div className="flex justify-center items-center space-x-2">
-                          <button onClick={() => handleViewTemplate(template)} className="p-2 text-gray-500 hover:text-blue-600" title="Ver"><FaEye /></button>
-                          <button onClick={() => handleDeleteTemplate(template.id)} className="p-2 text-gray-500 hover:text-red-600" title="Eliminar"><FaTrash /></button>
-                          <button onClick={() => handleSelectTemplate(template)} className="px-4 py-2 bg-blue-600 text-white text-sm font-semibold rounded-lg hover:bg-blue-700 transition-colors">
-                            <FaCheckCircle className="mr-2 inline" />
-                            Seleccionar
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            ) : (
-              <p className="text-center text-gray-500 py-4">No hay plantillas guardadas.</p>
-            )}
+        {/* Add Template Card */}
+        <div className="bg-gradient-to-br from-blue-50 to-indigo-100 p-8 rounded-2xl shadow-lg border border-blue-200 mb-12">
+          <h2 className="text-2xl font-bold text-gray-800 mb-4 flex items-center gap-3"><FiPlusCircle /> Añadir Nueva Plantilla</h2>
+          <div className="grid md:grid-cols-2 gap-8 items-center">
+            <div {...getRootProps()} className={`p-10 text-center border-2 border-dashed rounded-xl cursor-pointer transition-colors ${isDragActive ? 'bg-blue-200 border-blue-500' : 'bg-white border-gray-300 hover:border-blue-400'}`}>
+              <input {...getInputProps()} />
+              <FaUpload className="text-5xl text-blue-500 mx-auto mb-4" />
+              {fileToUpload ? (
+                <p className="text-green-600 font-semibold">{fileToUpload.name}</p>
+              ) : (
+                <p className="text-gray-500">Arrastra un archivo aquí, o haz clic para seleccionar (PDF, PNG, JPG)</p>
+              )}
+            </div>
+            <div className="text-center">
+              <button onClick={handleSaveTemplate} disabled={!fileToUpload} className="w-full py-4 text-lg font-semibold text-white bg-gradient-to-r from-blue-600 to-blue-500 rounded-full shadow-xl hover:shadow-blue-400/40 transition-all transform hover:scale-105 focus:outline-none focus:ring-4 focus:ring-blue-300 disabled:bg-gray-400 disabled:shadow-none disabled:scale-100">
+                Guardar Plantilla
+              </button>
+              {notification && <p className="mt-4 text-sm text-gray-600">{notification}</p>}
+            </div>
           </div>
+        </div>
+
+        {/* Template Gallery */}
+        <div>
+          <h2 className="text-3xl font-bold text-gray-800 mb-8">Plantillas Existentes</h2>
+          {templateHistory.length > 0 ? (
+            <div className="grid sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-8">
+              {templateHistory.map((template) => (
+                <div key={template.id} className="bg-white rounded-lg shadow-lg border border-gray-200 flex flex-col overflow-hidden transform transition-transform hover:-translate-y-2">
+                  <TemplatePreview file={template} />
+                  <div className="p-4 flex flex-col flex-grow">
+                    <div className="flex items-center gap-2 mb-2">
+                      {template.file_type.startsWith('image/') ? <FaFileImage className="text-green-500" /> : <FaFilePdf className="text-red-500" />}
+                      <p className="font-semibold text-gray-700 truncate flex-grow">{template.name}</p>
+                    </div>
+                    <div className="mt-auto pt-4 flex gap-2">
+                      <button onClick={() => handleDeleteTemplate(template.id)} className="p-2 text-gray-500 hover:text-red-600" title="Eliminar"><FaTrash /></button>
+                      <button onClick={() => handleSelectTemplate(template)} className="w-full px-4 py-2 bg-blue-600 text-white text-sm font-semibold rounded-lg hover:bg-blue-700 transition-colors flex items-center justify-center gap-2">
+                        <FaCheckCircle />
+                        Seleccionar
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="text-center text-gray-500 bg-gray-100 p-10 rounded-lg border border-gray-200">
+              <p>No hay plantillas guardadas. ¡Sube la primera!</p>
+            </div>
+          )}
         </div>
       </div>
     </div>

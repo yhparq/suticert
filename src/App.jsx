@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import Sidebar from './components/Sidebar';
-import Toolbar from './components/Toolbar'; // Importamos el nuevo componente
 import HomePage from './pages/HomePage';
 import GeneratorPage from './pages/GeneratorPage';
 import TemplatesPage from './pages/TemplatesPage';
@@ -20,7 +19,7 @@ function App() {
   const renderPage = () => {
     switch (activePage) {
       case 'Inicio':
-        return <HomePage />;
+        return <HomePage onNavigate={setActivePage} />;
       case 'Generador':
         return <GeneratorPage activeTemplate={selectedTemplate} />;
       case 'Plantillas':
@@ -43,7 +42,6 @@ function App() {
         onToggle={() => setSidebarCollapsed(!isSidebarCollapsed)}
       />
       <div className="flex-1 flex flex-col overflow-hidden">
-        <Toolbar pageTitle={activePage} />
         <main className="flex-1 overflow-x-hidden overflow-y-auto bg-gray-100">
           {renderPage()}
         </main>

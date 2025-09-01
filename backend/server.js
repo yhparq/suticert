@@ -71,6 +71,33 @@ app.delete('/api/templates/:id', (req, res) => {
   });
 });
 
+// --- Historial Endpoints ---
+
+// GET: Obtener todo el historial de generación
+app.get('/api/history', (req, res) => {
+  const sql = "SELECT * FROM generation_history ORDER BY generated_at DESC";
+  db.all(sql, [], (err, rows) => {
+    if (err) return res.status(400).json({ "error": err.message });
+    res.json({ "message": "success", "data": rows });
+  });
+});
+
+// POST: Añadir una nueva entrada al historial
+app.post('/api/history', (req, res) => {
+  const { template_name, certificate_count } = req.body;
+  if (!template_name || !certificate_count) {
+    return res.status(400).json({ "error": "Faltan datos requeridos." });
+  }
+
+  const sql = 'INSERT INTO generation_history (template_name, certificate_count) VALUES (?,?)';
+  const params = [template_name, certificate_count];
+  
+  db.run(sql, params, function(err) {
+    if (err) return res.status(400).json({ "error": err.message });
+    res.json({ "message": "success", "data": { id: this.lastID } });
+  });
+});
+
 // --- Iniciar el servidor ---
 app.listen(PORT, () => {
   console.log(`Servidor corriendo en http://localhost:${PORT}`);
